@@ -1,0 +1,141 @@
+import importlib.util
+import pathlib
+import unittest
+
+path = pathlib.Path(__file__).parents[1] / "main.py"
+spec = importlib.util.spec_from_file_location("guard", path)
+mod = importlib.util.module_from_spec(spec)
+# avoid AstrBot imports by extracting the pure function? main imports AstrBot; use minimal stubs.
+import sys, types
+astrbot = types.ModuleType("astrbot"); astrbot.api = types.ModuleType("astrbot.api")
+astrbot.api.AstrBotConfig = dict
+class Logger:
+    def __getattr__(self, _): return lambda *a, **k: None
+astrbot.api.logger = Logger()
+event = types.ModuleType("astrbot.api.event"); event.AstrMessageEvent = object; event.filter = types.SimpleNamespace()
+event.filter.on_llm_response = lambda **k: lambda f: f
+event.filter.on_agent_done = lambda **k: lambda f: f
+event.filter.on_decorating_result = lambda **k: lambda f: f
+components=types.ModuleType("astrbot.api.message_components"); components.Plain=type("Plain",(),{})
+star=types.ModuleType("astrbot.api.star"); star.Context=object; star.Star=type("Star",(),{"__init__":lambda self,*a:None})
+core=types.ModuleType("astrbot.core"); msg=types.ModuleType("astrbot.core.message"); result=types.ModuleType("astrbot.core.message.message_event_result"); result.ResultContentType=types.SimpleNamespace(LLM_RESULT=1)
+sys.modules.update({"astrbot":astrbot,"astrbot.api":astrbot.api,"astrbot.api.event":event,"astrbot.api.message_components":components,"astrbot.api.star":star,"astrbot.core":core,"astrbot.core.message":msg,"astrbot.core.message.message_event_result":result})
+spec.loader.exec_module(mod)
+
+class StripTests(unittest.TestCase):
+    def test_dsml(self):
+        s='before <｜dsml｜ calls><｜dsml｜ invoke name="send_message_to_user">secret</｜dsml｜ invoke></｜dsml｜ calls> after'
+        self.assertEqual(mod.strip_tool_markup(s), ("before  after", True))
+    def test_tool_ascii(self):
+        s='A<|tool_calls_begin|><|tool_call_begin|>function<|tool_sep|>x secret<|tool_call_end|><|tool_calls_end|>B'
+        self.assertEqual(mod.strip_tool_markup(s), ("AB", True))
+    def test_tool_unicode(self):
+        s='A<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>x<｜tool▁calls▁end｜>B'
+        self.assertEqual(mod.strip_tool_markup(s), ("AB", True))
+    def test_stray_marker(self):
+        self.assertEqual(mod.strip_tool_markup('x <|tool_sep|> y'), ('x  y', True))
+    def test_only_markup(self):
+        self.assertEqual(mod.strip_tool_markup('<|tool_calls_begin|>x<|tool_calls_end|>'), ('', True))
+    def test_unchanged(self):
+        for s in ('normal text', 'a | b <b>bold</b>', 'angle <thing> ok'):
+            self.assertEqual(mod.strip_tool_markup(s), (s, False))
+    def test_mixed_segments(self):
+        s='one\n\n<｜dsml｜ calls>x</｜dsml｜ calls>\n\ntwo'
+        self.assertEqual(mod.strip_tool_markup(s), ('one\n\ntwo', True))
+
+if __name__ == '__main__': unittest.main()
+
+
+class ExtraTests(unittest.TestCase):
+    def test_stray_dsml_tag(self):
+        self.assertEqual(mod.strip_tool_markup('好啊<｜dsml｜ invoke name="x">'), ('好啊', True))
+    def test_whitespace_untouched(self):
+        s = "  一般回覆 \n"
+        self.assertEqual(mod.strip_tool_markup(s), (s, False))
+
+    def test_normal_pipes(self):
+        s = 'a | b <b>粗</b> <tool> x'
+        self.assertEqual(mod.strip_tool_markup(s), (s, False))
+
+
+import asyncio, types as _t
+
+
+class _Img:
+    pass
+
+
+def _plain(text):
+    p = mod.Plain()
+    p.text = text
+    return p
+
+
+class _Event:
+    def __init__(self, chain):
+        self.result = _t.SimpleNamespace(chain=chain, result_content_type=0)
+        self.cleared = False
+        self.unified_msg_origin = "test"
+    def get_result(self):
+        return self.result
+    def clear_result(self):
+        self.cleared = True
+        self.result.chain = []
+
+
+def _guard(chain):
+    plugin = mod.ZhtwGuard.__new__(mod.ZhtwGuard) if hasattr(mod, "ZhtwGuard") else None
+    cls = plugin.__class__ if plugin else [v for v in vars(mod).values() if isinstance(v, type) and hasattr(v, "guard")][0]
+    obj = cls.__new__(cls)
+    obj.config = {}
+    obj._s2t = obj._s2twp = None
+    ev = _Event(chain)
+    asyncio.run(cls.guard(obj, ev))
+    return ev
+
+
+class GuardTests(unittest.TestCase):
+    def test_image_only_untouched(self):
+        img = _Img()
+        ev = _guard([img])
+        self.assertFalse(ev.cleared)
+        self.assertEqual(ev.result.chain, [img])
+
+    def test_markup_only_cleared(self):
+        ev = _guard([_plain('<｜dsml｜ calls><｜dsml｜ invoke name="x">y</｜dsml｜ invoke></｜dsml｜ calls>')])
+        self.assertTrue(ev.cleared)
+
+    def test_markup_with_image_keeps_image(self):
+        img = _Img()
+        ev = _guard([_plain('<|tool_sep|>'), img])
+        self.assertFalse(ev.cleared)
+        self.assertIn(img, ev.result.chain)
+
+    def test_normal_text_kept(self):
+        ev = _guard([_plain('好啊，我去睡了')])
+        self.assertFalse(ev.cleared)
+        self.assertEqual(ev.result.chain[0].text, '好啊，我去睡了')
+
+
+class RefTests(unittest.TestCase):
+    def test_single_ref(self):
+        self.assertEqual(mod.strip_tool_markup("今天天氣不錯～<ref>none</ref>"), ("今天天氣不錯～", True))
+    def test_ref_mid_with_space(self):
+        self.assertEqual(mod.strip_tool_markup("收到 <ref>無</ref> 謝謝你。"), ("收到 謝謝你。", True))
+    def test_multiple_refs(self):
+        s = "第一點<ref>a1b2.1</ref>，第二點 <ref>c3d4.5</ref>。<ref>none</ref>"
+        self.assertEqual(mod.strip_tool_markup(s), ("第一點，第二點。", True))
+    def test_no_ref_untouched(self):
+        s = "  沒有引用 \n"
+        self.assertEqual(mod.strip_tool_markup(s), (s, False))
+    def test_code_block_kept(self):
+        s = "看這段<ref>a.1</ref>\n```html\n<ref>keep</ref>\n```\n還有 `<ref>x</ref>` 也留著"
+        self.assertEqual(mod.strip_tool_markup(s), ("看這段\n```html\n<ref>keep</ref>\n```\n還有 `<ref>x</ref>` 也留著", True))
+    def test_only_code_ref(self):
+        s = "`<ref>x</ref>`"
+        self.assertEqual(mod.strip_tool_markup(s), (s, False))
+    def test_ref_with_tool_marker(self):
+        self.assertEqual(mod.strip_tool_markup("好<ref>1</ref><|tool_sep|>"), ("好", True))
+    def test_ref_only_cleared(self):
+        ev = _guard([_plain("<ref>none</ref>")])
+        self.assertTrue(ev.cleared)

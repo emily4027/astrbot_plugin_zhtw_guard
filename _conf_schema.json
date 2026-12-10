@@ -1,0 +1,31 @@
+{
+  "enabled": {
+    "description": "啟用繁體保險",
+    "type": "bool",
+    "default": true,
+    "hint": "送出前把含簡體字的句子轉成台灣繁體（OpenCC s2twp）；本來就是繁體的句子不動"
+  },
+  "strip_tool_markup": {
+    "description": "移除 DeepSeek 文字型工具呼叫標記",
+    "type": "bool",
+    "default": true,
+    "hint": "清除模型回覆中以文字形式洩漏的工具呼叫內容"
+  },
+  "log_changes": {
+    "description": "有轉換時記一行日誌",
+    "type": "bool",
+    "default": true
+  },
+  "merge_paragraphs": {
+    "description": "短回覆合成一段",
+    "type": "bool",
+    "default": true,
+    "hint": "把閒聊回覆的空行合併，程式碼、清單、表格、標題和長內容不動；舊歷史不改"
+  },
+  "merge_max_chars": {
+    "description": "合併的字數上限",
+    "type": "int",
+    "default": 300,
+    "hint": "超過這個字數的回覆保留原本分段"
+  }
+}

@@ -1,0 +1,67 @@
+# astrbot_plugin_zhtw_guard（繁體保險）
+
+[English](#english) | [繁體中文](#繁體中文)
+
+## English
+
+An [AstrBot](https://github.com/AstrBotDevs/AstrBot) plugin that keeps your bot's replies in **Taiwan Traditional Chinese**.
+Even with a persona that asks for Traditional Chinese, LLMs such as DeepSeek sometimes slip back into Simplified Chinese (often when refusing or getting emotional). This plugin is a last-mile safety net right before a message is sent.
+
+### Features
+- **Sentence-level conversion**: only sentences that contain Simplified characters are converted with OpenCC `s2twp` (Taiwan vocabulary). Sentences already in Traditional Chinese are left untouched. A whole sentence is converted once it contains any Simplified character, including quotes inside it.
+- **Protected segments**: URLs, code blocks, inline code, `<sticker>…</sticker>` tags, Discord mentions and custom emoji (`<:name:id>`) are not converted. (Tool-markup cleanup below runs first and may also remove tool-call markup shown inside code blocks; `<ref>` removal skips code.)
+- **Tool-markup cleanup**: removes tool-call markup that DeepSeek occasionally leaks into plain text (`dsml` / `tool_calls` formats) and search citation tags `<ref>…</ref>`. A reply that contains nothing else is not sent.
+- **Paragraph merge**: short chatty replies with blank lines are merged into one paragraph, both in the sent message and in the newly saved history. Code, lists, tables, headings and long replies are kept as-is; older history is never modified (keeps the prompt cache intact).
+- **Helper for other plugins**: plugins that send messages on their own via `context.send_message` can call `to_tw(text)` on this plugin.
+- No LLM calls, no network access.
+- `enabled=false` turns off the send-time hook and paragraph merge; markup cleanup on LLM responses/history and direct `to_tw()` calls still follow `strip_tool_markup`. If OpenCC fails to load, only the conversion stops.
+
+### Install
+1. AstrBot WebUI → Plugins → Install from repository URL: `https://github.com/emily4027/astrbot_plugin_zhtw_guard`
+2. The dependency `opencc-python-reimplemented` (see `requirements.txt`) is installed by AstrBot automatically. If that fails, install it into AstrBot's Python environment manually (`pip install opencc-python-reimplemented`) and reload the plugin. If OpenCC cannot be loaded, the plugin logs a warning and skips conversion.
+
+Requirements: AstrBot `>=4.25,<5` (declared), Python 3.12+ (AstrBot's own requirement). Tested on AstrBot v4.29.4 / Python 3.12 with Discord.
+
+### Configuration
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | Turn the conversion on/off |
+| `strip_tool_markup` | `true` | Remove leaked tool-call markup and `<ref>` tags |
+| `log_changes` | `true` | Log a line whenever a reply is converted |
+| `merge_paragraphs` | `true` | Merge blank-line paragraphs in short replies |
+| `merge_max_chars` | `300` | Replies longer than this keep their paragraphs |
+
+### Known limitations
+- WebUI chat uses streaming; the on-decorating hook may not apply there (AstrBot logs a warning). Non-streaming platforms such as Discord work normally.
+- Messages that other plugins send directly are not converted unless those plugins call `to_tw(text)`.
+
+### Tests
+```bash
+python -m unittest discover -s tests
+```
+The tests stub AstrBot, so they run without an AstrBot installation.
+
+## 繁體中文
+
+讓 AstrBot 機器人的回覆維持**台灣繁體中文**的插件。人格就算要求一律繁體，DeepSeek 等模型在婉拒、情緒較強時還是常偏回簡體；這個插件是送出前的最後一道保險。
+
+### 功能
+- **逐句轉換**：只有含簡體字的句子才用 OpenCC `s2twp`（台灣用詞）轉換，本來就是繁體的句子不動；一句裡只要有簡體字，整句（含句內引文）都會轉。
+- **不轉的片段**：網址、程式碼區塊、行內程式碼、`<sticker>…</sticker>`、Discord 提及與自訂表情碼。（工具標記清理先執行，程式碼區塊裡的工具標記範例也可能被清掉；`<ref>` 清理會避開程式碼。）
+- **清工具標記**：移除 DeepSeek 偶爾以文字洩漏的工具呼叫標記（dsml、tool calls 格式）與搜尋引用標記 `<ref>…</ref>`；清完沒內容就不送。
+- **段落合併**：閒聊短回覆的空行合成一段，送出的和新存的歷史都是一段；程式碼、清單、表格、標題、長回覆不動，舊歷史不改（不破壞前綴快取）。
+- **給其他插件用**：自己用 `context.send_message` 發訊息的插件，可以呼叫本插件的 `to_tw(text)`。
+- 不呼叫 LLM、不連網。
+
+### 安裝
+1. AstrBot WebUI →「插件」→ 從儲存庫網址安裝：`https://github.com/emily4027/astrbot_plugin_zhtw_guard`
+2. 依賴 `opencc-python-reimplemented`（見 `requirements.txt`）由 AstrBot 自動安裝；失敗時在 AstrBot 的 Python 環境手動 `pip install opencc-python-reimplemented` 後重載插件。OpenCC 載入失敗時只記警告、不做轉換。
+
+需求：AstrBot `>=4.25,<5`、Python 3.12 以上（AstrBot 本身的需求）；在 AstrBot v4.29.4／Python 3.12＋Discord 實際使用中。設定說明見上方英文表格（WebUI 裡有中文說明）。
+
+### 已知限制
+- WebUI 聊天頁是串流，送出前鉤子可能不生效（AstrBot 會記警告）；Discord 等不串流的平台正常。
+- 其他插件直接發的訊息，除非它們呼叫 `to_tw(text)`，否則不會被轉換。
+
+## License
+MIT © 2026 emily4027
