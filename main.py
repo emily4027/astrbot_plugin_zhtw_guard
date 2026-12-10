@@ -5,8 +5,9 @@
 做法：
 - on_decorating_result（送出前鉤子）：只處理文字（Plain）；逐句檢查，有簡體字的句子才用 OpenCC s2twp
   轉成台灣繁體與用詞，本來就是繁體的句子原樣保留（避免把刻意引用的「視頻」「信息」這類說法也改掉）。
-- 網址、``` 程式碼區塊、`行內程式碼`、<sticker>…</sticker>、Discord 的 @提及與表情碼 <:名稱:id> 不轉。
+- 網址、``` 或 ~~~ 程式碼區塊、`行內程式碼`、<sticker>…</sticker>、Discord 的 @提及與表情碼 <:名稱:id> 不轉。
 - 其他插件自己用 context.send_message 主動發的訊息不經過這個鉤子；它們可以呼叫本插件的 to_tw(text)。
+- 反方向：其他插件要跟簡體內容比對（例：B 站搜尋）時，可以呼叫 to_cn(text) 轉簡體。
 - WebUI 聊天頁有串流，送出前鉤子在串流時可能不生效（AstrBot 會記警告）；Discord 等不串流的平台正常。
 不呼叫 LLM、不連網、不改人格與對話歷史以外的東西。
 
@@ -31,12 +32,13 @@ from astrbot.api.star import Context, Star
 # 不轉的片段：程式碼區塊、行內程式碼、sticker 標籤、網址、Discord 提及／表情碼
 _PROTECT = re.compile(
     r"```.*?```"
+    r"|~~~.*?~~~"
     r"|`[^`\n]+`"
     r"|<sticker>.*?</sticker>"
     r"|https?://\S+"
     r"|<a?:\w+:\d+>"
     r"|<[@#][!&]?\d+>",
-    re.S,
+    re.S | re.I,
 )
 # 句子切點：句末標點或換行（保留在前一句）
 _SENT = re.compile(r"[^。！？!?\n]*[。！？!?\n]?")
@@ -128,6 +130,7 @@ class ZhtwGuard(Star):
         self.config = config or {}
         self._s2t = None
         self._s2twp = None
+        self._tw2sp = None
         try:
             import opencc
 
@@ -135,6 +138,12 @@ class ZhtwGuard(Star):
             self._s2twp = opencc.OpenCC("s2twp")
         except Exception as e:
             logger.warning(f"[zhtw_guard] 載入 OpenCC 失敗，繁體保險不會生效：{e!r}")
+        try:
+            import opencc
+
+            self._tw2sp = opencc.OpenCC("tw2sp")
+        except Exception as e:
+            logger.warning(f"[zhtw_guard] 載入 OpenCC tw2sp 失敗，to_cn 會原樣回傳（繁體保險不受影響）：{e!r}")
 
     def _cfg(self, key: str, default):
         try:
@@ -176,6 +185,27 @@ class ZhtwGuard(Star):
                 s = self._s2twp.convert(s)
             parts.append(s)
         return "".join(parts)
+
+    def to_cn(self, text: str) -> str:
+        """反方向：繁體轉簡體（OpenCC tw2sp，連台灣用詞一起換，例：影片→视频、軟體→软件）。
+
+        給要跟簡體內容比對的地方用，例如 B 站搜尋、簡體標籤的表情包庫、大陸作者的插件指令。
+        網址、程式碼、sticker 標籤、Discord 提及與表情碼不轉；轉不了就原樣回傳。不影響送出前的繁體保險。
+        """
+        if not text or self._tw2sp is None:
+            return text
+        try:
+            out: list[str] = []
+            pos = 0
+            for m in _PROTECT.finditer(text):
+                out.append(self._tw2sp.convert(text[pos:m.start()]))
+                out.append(m.group(0))
+                pos = m.end()
+            out.append(self._tw2sp.convert(text[pos:]))
+            return "".join(out)
+        except Exception as e:
+            logger.debug(f"[zhtw_guard] 轉簡體失敗，原樣回傳：{e!r}")
+            return text
 
     # ------------------------------------------------------------ 段落合併
     def _merge(self, text: str) -> str:

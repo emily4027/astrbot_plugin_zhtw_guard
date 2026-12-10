@@ -9,10 +9,10 @@ Even with a persona that asks for Traditional Chinese, LLMs such as DeepSeek som
 
 ### Features
 - **Sentence-level conversion**: only sentences that contain Simplified characters are converted with OpenCC `s2twp` (Taiwan vocabulary). Sentences already in Traditional Chinese are left untouched. A whole sentence is converted once it contains any Simplified character, including quotes inside it.
-- **Protected segments**: URLs, code blocks, inline code, `<sticker>…</sticker>` tags, Discord mentions and custom emoji (`<:name:id>`) are not converted. (Tool-markup cleanup below runs first and may also remove tool-call markup shown inside code blocks; `<ref>` removal skips code.)
+- **Protected segments**: URLs, code blocks (``` or ~~~), inline code, `<sticker>…</sticker>` tags, Discord mentions and custom emoji (`<:name:id>`) are not converted. (Tool-markup cleanup below runs first and may also remove tool-call markup shown inside code blocks; `<ref>` removal skips code.)
 - **Tool-markup cleanup**: removes tool-call markup that DeepSeek occasionally leaks into plain text (`dsml` / `tool_calls` formats) and search citation tags `<ref>…</ref>`. A reply that contains nothing else is not sent.
 - **Paragraph merge**: short chatty replies with blank lines are merged into one paragraph, both in the sent message and in the newly saved history. Code, lists, tables, headings and long replies are kept as-is; older history is never modified (keeps the prompt cache intact).
-- **Helper for other plugins**: plugins that send messages on their own via `context.send_message` can call `to_tw(text)` on this plugin.
+- **Helpers for other plugins**: plugins that send messages on their own via `context.send_message` can call `to_tw(text)` on this plugin. The reverse, `to_cn(text)`, converts Traditional to Simplified with Taiwan phrases mapped (OpenCC `tw2sp`, e.g. 影片 → 视频) — handy when matching against Simplified content such as Bilibili search or plugins written for Simplified Chinese users. It only returns a converted string; it never changes incoming or outgoing messages.
 - No LLM calls, no network access.
 - `enabled=false` turns off the send-time hook and paragraph merge; markup cleanup on LLM responses/history and direct `to_tw()` calls still follow `strip_tool_markup`. If OpenCC fails to load, only the conversion stops.
 
@@ -31,6 +31,14 @@ Requirements: AstrBot `>=4.25,<5` (declared), Python 3.12+ (AstrBot's own requir
 | `merge_paragraphs` | `true` | Merge blank-line paragraphs in short replies |
 | `merge_max_chars` | `300` | Replies longer than this keep their paragraphs |
 
+### Calling from another plugin
+```python
+meta = self.context.get_registered_star("astrbot_plugin_zhtw_guard")
+guard = getattr(meta, "star_cls", None) if meta else None
+text = guard.to_tw(text) if guard else text        # before sending your own message
+query = guard.to_cn(query) if guard else query     # before searching Simplified content
+```
+
 ### Known limitations
 - WebUI chat uses streaming; the on-decorating hook may not apply there (AstrBot logs a warning). Non-streaming platforms such as Discord work normally.
 - Messages that other plugins send directly are not converted unless those plugins call `to_tw(text)`.
@@ -47,10 +55,10 @@ The tests stub AstrBot, so they run without an AstrBot installation.
 
 ### 功能
 - **逐句轉換**：只有含簡體字的句子才用 OpenCC `s2twp`（台灣用詞）轉換，本來就是繁體的句子不動；一句裡只要有簡體字，整句（含句內引文）都會轉。
-- **不轉的片段**：網址、程式碼區塊、行內程式碼、`<sticker>…</sticker>`、Discord 提及與自訂表情碼。（工具標記清理先執行，程式碼區塊裡的工具標記範例也可能被清掉；`<ref>` 清理會避開程式碼。）
+- **不轉的片段**：網址、程式碼區塊（``` 或 ~~~）、行內程式碼、`<sticker>…</sticker>`、Discord 提及與自訂表情碼。（工具標記清理先執行，程式碼區塊裡的工具標記範例也可能被清掉；`<ref>` 清理會避開程式碼。）
 - **清工具標記**：移除 DeepSeek 偶爾以文字洩漏的工具呼叫標記（dsml、tool calls 格式）與搜尋引用標記 `<ref>…</ref>`；清完沒內容就不送。
 - **段落合併**：閒聊短回覆的空行合成一段，送出的和新存的歷史都是一段；程式碼、清單、表格、標題、長回覆不動，舊歷史不改（不破壞前綴快取）。
-- **給其他插件用**：自己用 `context.send_message` 發訊息的插件，可以呼叫本插件的 `to_tw(text)`。
+- **給其他插件用**：自己用 `context.send_message` 發訊息的插件，可以呼叫本插件的 `to_tw(text)`。反方向的 `to_cn(text)` 會把繁體轉成簡體並換成大陸用詞（OpenCC `tw2sp`，例：影片→视频），適合跟簡體內容比對，例如 B 站搜尋、大陸作者做的插件；它只回傳轉好的字串，不會改動收到或送出的訊息。
 - 不呼叫 LLM、不連網。
 
 ### 安裝

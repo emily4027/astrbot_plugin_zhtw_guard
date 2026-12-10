@@ -139,3 +139,62 @@ class RefTests(unittest.TestCase):
     def test_ref_only_cleared(self):
         ev = _guard([_plain("<ref>none</ref>")])
         self.assertTrue(ev.cleared)
+
+
+class ToCnTests(unittest.TestCase):
+    def _guard(self):
+        g = mod.ZhtwGuard.__new__(mod.ZhtwGuard)
+        g.config = {}
+        try:
+            import opencc
+        except ImportError:
+            self.skipTest("沒裝 opencc")
+        g._tw2sp = opencc.OpenCC("tw2sp")
+        return g
+
+    def test_phrases(self):
+        self.assertEqual(self._guard().to_cn("這部影片的軟體"), "这部视频的软件")
+
+    def test_protected_kept(self):
+        s = "看這個 https://例子.tw/影片 和 `軟體` <:貓:123>"
+        out = self._guard().to_cn(s)
+        self.assertIn("https://例子.tw/影片", out)
+        self.assertIn("`軟體`", out)
+        self.assertIn("<:貓:123>", out)
+        self.assertTrue(out.startswith("看这个"))
+
+    def test_upper_scheme_and_tilde_fence(self):
+        s = "影片 HTTPS://example.org/影片\n~~~\n軟體\n~~~\n軟體"
+        out = self._guard().to_cn(s)
+        self.assertIn("HTTPS://example.org/影片", out)
+        self.assertIn("~~~\n軟體\n~~~", out)
+        self.assertTrue(out.startswith("视频") and out.endswith("软件"))
+
+    def test_empty_and_no_opencc(self):
+        g = self._guard()
+        self.assertEqual(g.to_cn(""), "")
+        g._tw2sp = None
+        self.assertEqual(g.to_cn("影片"), "影片")
+
+
+class InitFallbackTests(unittest.TestCase):
+    def test_tw2sp_failure_keeps_guard(self):
+        try:
+            import opencc
+        except ImportError:
+            self.skipTest("沒裝 opencc")
+        real = opencc.OpenCC
+
+        def fake(cfg):
+            if cfg == "tw2sp":
+                raise RuntimeError("boom")
+            return real(cfg)
+
+        opencc.OpenCC = fake
+        try:
+            g = mod.ZhtwGuard(None, {})
+        finally:
+            opencc.OpenCC = real
+        self.assertIsNone(g._tw2sp)
+        self.assertEqual(g.to_cn("影片"), "影片")
+        self.assertEqual(g.to_tw("这个软件"), "這個軟體")
