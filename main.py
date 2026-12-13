@@ -1,4 +1,4 @@
-"""繁體保險（zhtw_guard）：機器人要送出的文字如果混進簡體，送出前轉成台灣繁體。
+"""繁簡保險（zhtw_guard，原繁體保險）：機器人要送出的文字如果混進另一種字體，送出前統一成設定的字體（target_script：tw 台灣繁體／cn 簡體）。
 
 起因：即使人格要求一律繁體，DeepSeek 等模型在婉拒、情緒較強時常偏回簡體。這裡是送出前的保險。
 
@@ -132,6 +132,7 @@ class ZhtwGuard(Star):
         self._s2t = None
         self._s2twp = None
         self._tw2sp = None
+        self._t2s = None
         try:
             import opencc
 
@@ -143,6 +144,7 @@ class ZhtwGuard(Star):
             import opencc
 
             self._tw2sp = opencc.OpenCC("tw2sp")
+            self._t2s = opencc.OpenCC("t2s")
         except Exception as e:
             logger.warning(f"[zhtw_guard] 載入 OpenCC tw2sp 失敗，to_cn 會原樣回傳（繁體保險不受影響）：{e!r}")
 
@@ -154,6 +156,44 @@ class ZhtwGuard(Star):
         return default if v is None else v
 
     # ------------------------------------------------------------ 給其他插件用
+    def _target(self) -> str:
+        return "cn" if str(self._cfg("target_script", "tw")).strip().lower() == "cn" else "tw"
+
+    def normalize(self, text: str) -> str:
+        """依目標字體統一：tw 等同 to_tw()；cn 只把含繁體字的句子轉簡體，本來就是簡體的句子不動。"""
+        if self._target() == "tw":
+            return self.to_tw(text)
+        if not text:
+            return text
+        if self._cfg("strip_tool_markup", True):
+            text, _ = strip_tool_markup(text)
+        if not text or not self._cfg("convert_to_tw", True) or self._t2s is None or self._tw2sp is None:
+            return text
+        try:
+            out: list[str] = []
+            pos = 0
+            for m in _PROTECT.finditer(text):
+                out.append(self._convert_plain_cn(text[pos:m.start()]))
+                out.append(m.group(0))
+                pos = m.end()
+            out.append(self._convert_plain_cn(text[pos:]))
+            return "".join(out)
+        except Exception as e:
+            logger.debug(f"[zhtw_guard] 轉簡體失敗，原樣送出：{e!r}")
+            return text
+
+    def _convert_plain_cn(self, seg: str) -> str:
+        if not seg:
+            return seg
+        parts = []
+        for s in _SENT.findall(seg):
+            if s and self._t2s.convert(s) != s:  # 這句有繁體字
+                # 整句繁體才連用詞一起換（影片→视频）；混著簡體的只換字，免得簡體「程序」被 tw2sp 改成「进程」
+                mixed = self._s2t is not None and self._s2t.convert(s) != s
+                s = self._t2s.convert(s) if mixed else self._tw2sp.convert(s)
+            parts.append(s)
+        return "".join(parts)
+
     def to_tw(self, text: str) -> str:
         """把文字裡含簡體的句子轉成台灣繁體；本來就是繁體的句子不動。轉不了就原樣回傳。"""
         if not text:
@@ -287,9 +327,10 @@ class ZhtwGuard(Star):
                     comp.text = self._merge(comp.text)
                 if not convert:
                     continue
-                new = self.to_tw(comp.text)
+                new = self.normalize(comp.text)
                 if new != comp.text:
                     comp.text = new
                     changed += 1
         if changed and self._cfg("log_changes", True):
-            logger.info(f"[zhtw_guard] 送出前把簡體轉成繁體：{event.unified_msg_origin}（{changed} 段）")
+            what = "繁體轉成簡體" if self._target() == "cn" else "簡體轉成繁體"
+            logger.info(f"[zhtw_guard] 送出前把{what}：{event.unified_msg_origin}（{changed} 段）")

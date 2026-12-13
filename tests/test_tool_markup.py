@@ -240,3 +240,45 @@ class InitFallbackTests(unittest.TestCase):
         self.assertIsNone(g._tw2sp)
         self.assertEqual(g.to_cn("影片"), "影片")
         self.assertEqual(g.to_tw("这个软件"), "這個軟體")
+
+
+class TargetCnTests(unittest.TestCase):
+    def _g(self, cfg):
+        try:
+            import opencc
+        except ImportError:
+            self.skipTest("沒裝 opencc")
+        return mod.ZhtwGuard(None, cfg)
+
+    def test_cn_converts_only_traditional_sentences(self):
+        g = self._g({"target_script": "cn"})
+        out = g.normalize("这个视频很好看。這部影片的軟體很好用！")
+        self.assertEqual(out, "这个视频很好看。这部视频的软件很好用！")
+
+    def test_cn_protected_and_markup(self):
+        g = self._g({"target_script": "cn"})
+        out = g.normalize("看這個 https://例子.tw/影片 `軟體`<|tool_sep|>")
+        self.assertEqual(out, "看这个 https://例子.tw/影片 `軟體`")
+
+    def test_default_tw_unchanged(self):
+        g = self._g({})
+        self.assertEqual(g.normalize("这个软件"), "這個軟體")
+        self.assertEqual(g.normalize("這部影片"), "這部影片")
+
+    def test_cn_switch_off_and_to_tw_still_tw(self):
+        g = self._g({"target_script": "cn", "convert_to_tw": False})
+        self.assertEqual(g.normalize("這部影片"), "這部影片")
+        g = self._g({"target_script": "cn"})
+        self.assertEqual(g.to_tw("这个软件"), "這個軟體")
+
+    def test_guard_cn(self):
+        g = self._g({"target_script": "cn"})
+        ev = _Event([_plain("好的。這個軟體不錯")])
+        asyncio.run(g.guard(ev))
+        self.assertEqual(ev.result.chain[0].text, "好的。这个软件不错")
+
+
+class MixedSentenceTests(TargetCnTests):
+    def test_mixed_keeps_simplified_terms(self):
+        g = self._g({"target_script": "cn"})
+        self.assertEqual(g.normalize("这个程序很好，還有文件"), "这个程序很好，还有文件")

@@ -1,15 +1,25 @@
 {
   "enabled": {
-    "description": "啟用繁體保險（總開關）",
+    "description": "啟用繁簡保險（總開關）",
     "type": "bool",
     "default": true,
-    "hint": "關掉後整個插件不作用（含工具標記清理、段落合併）。只想停掉簡轉繁，請關下面的「簡體轉繁體」"
+    "hint": "關掉後整個插件不作用（含工具標記清理、段落合併）。只想停掉繁簡轉換，請關下面的「字體轉換」"
+  },
+  "target_script": {
+    "description": "目標字體",
+    "type": "string",
+    "default": "tw",
+    "options": [
+      "tw",
+      "cn"
+    ],
+    "hint": "tw＝台灣繁體（含台灣用詞）；cn＝簡體。送出前只轉「混進另一種字體」的句子，本來就對的句子不動。"
   },
   "convert_to_tw": {
-    "description": "簡體轉繁體",
+    "description": "字體轉換",
     "type": "bool",
     "default": true,
-    "hint": "關閉後只停止簡體轉繁體，工具標記清理和段落合併仍依各自設定運作。enabled 仍是總開關。"
+    "hint": "關閉後只停止繁簡轉換，工具標記清理和段落合併仍依各自設定運作。enabled 仍是總開關。"
   },
   "strip_tool_markup": {
     "description": "移除 DeepSeek 文字型工具呼叫標記",

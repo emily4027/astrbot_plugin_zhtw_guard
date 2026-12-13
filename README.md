@@ -1,14 +1,15 @@
-# astrbot_plugin_zhtw_guard（繁體保險）
+# astrbot_plugin_zhtw_guard（繁簡保險）
 
 [English](#english) | [繁體中文](#繁體中文)
 
 ## English
 
-An [AstrBot](https://github.com/AstrBotDevs/AstrBot) plugin that keeps your bot's replies in **Taiwan Traditional Chinese**.
-Even with a persona that asks for Traditional Chinese, LLMs such as DeepSeek sometimes slip back into Simplified Chinese (often when refusing or getting emotional). This plugin is a last-mile safety net right before a message is sent.
+An [AstrBot](https://github.com/AstrBotDevs/AstrBot) plugin that keeps your bot's replies in **one Chinese script** — Taiwan Traditional (default) or Simplified.
+Even with a persona that asks for Traditional Chinese, LLMs such as DeepSeek sometimes slip back into Simplified Chinese (often when refusing or getting emotional). Bots set to Simplified can drift into Traditional the same way. This plugin is a last-mile safety net right before a message is sent.
 
 ### Features
-- **Sentence-level conversion**: only sentences that contain Simplified characters are converted with OpenCC `s2twp` (Taiwan vocabulary). Sentences already in Traditional Chinese are left untouched. A whole sentence is converted once it contains any Simplified character, including quotes inside it.
+- **Pick a target script** (`target_script`): `tw` = Taiwan Traditional, `cn` = Simplified. In `cn` mode, fully Traditional sentences are converted with OpenCC `tw2sp` (e.g. 影片 → 视频); mixed sentences only get character conversion (`t2s`) so existing Simplified wording is kept.
+- **Sentence-level conversion**: in `tw` mode only sentences that contain Simplified characters are converted with OpenCC `s2twp` (Taiwan vocabulary). Sentences already in Traditional Chinese are left untouched. A whole sentence is converted once it contains any Simplified character, including quotes inside it.
 - **Protected segments**: URLs, code blocks (``` or ~~~), inline code, `<sticker>…</sticker>` tags, Discord mentions and custom emoji (`<:name:id>`) are not converted. (Tool-markup cleanup below runs first and may also remove tool-call markup shown inside code blocks; `<ref>` removal skips code.)
 - **Tool-markup cleanup**: removes tool-call markup that DeepSeek occasionally leaks into plain text (`dsml` / `tool_calls` formats) and search citation tags `<ref>…</ref>`. A reply that contains nothing else is not sent.
 - **Paragraph merge**: short chatty replies with blank lines are merged into one paragraph, both in the sent message and in the newly saved history. Code, lists, tables, headings and long replies are kept as-is; older history is never modified (keeps the prompt cache intact).
@@ -26,7 +27,8 @@ Requirements: AstrBot `>=4.25,<5` (declared), Python 3.12+ (AstrBot's own requir
 | Key | Default | Meaning |
 |---|---|---|
 | `enabled` | `true` | Master switch for the whole plugin |
-| `convert_to_tw` | `true` | Simplified→Traditional conversion only; turn off to keep markup cleanup and paragraph merge without converting |
+| `target_script` | `tw` | `tw` = Taiwan Traditional, `cn` = Simplified |
+| `convert_to_tw` | `true` | Script conversion (both directions); turn off to keep markup cleanup and paragraph merge without converting |
 | `strip_tool_markup` | `true` | Remove leaked tool-call markup and `<ref>` tags |
 | `log_changes` | `true` | Log a line whenever a reply is converted |
 | `merge_paragraphs` | `true` | Merge blank-line paragraphs in short replies |
@@ -52,10 +54,11 @@ The tests stub AstrBot, so they run without an AstrBot installation.
 
 ## 繁體中文
 
-讓 AstrBot 機器人的回覆維持**台灣繁體中文**的插件。人格就算要求一律繁體，DeepSeek 等模型在婉拒、情緒較強時還是常偏回簡體；這個插件是送出前的最後一道保險。
+讓 AstrBot 機器人的回覆固定用**一種字體**（台灣繁體或簡體，可選）的插件。人格就算要求一律繁體，DeepSeek 等模型在婉拒、情緒較強時還是常偏回簡體；設定成簡體的機器人也會反過來混進繁體。這個插件是送出前的最後一道保險。
 
 ### 功能
-- **逐句轉換**：只有含簡體字的句子才用 OpenCC `s2twp`（台灣用詞）轉換，本來就是繁體的句子不動；一句裡只要有簡體字，整句（含句內引文）都會轉。
+- **選目標字體**（`target_script`）：`tw`＝台灣繁體、`cn`＝簡體。目標簡體時，整句繁體連用詞一起換（OpenCC `tw2sp`，例：影片→视频）；混著簡體的句子只換字（`t2s`），不改壞原本的簡體用詞。
+- **逐句轉換**：目標繁體時，只有含簡體字的句子才用 OpenCC `s2twp`（台灣用詞）轉換，本來就是繁體的句子不動；一句裡只要有簡體字，整句（含句內引文）都會轉。
 - **不轉的片段**：網址、程式碼區塊（``` 或 ~~~）、行內程式碼、`<sticker>…</sticker>`、Discord 提及與自訂表情碼。（工具標記清理先執行，程式碼區塊裡的工具標記範例也可能被清掉；`<ref>` 清理會避開程式碼。）
 - **清工具標記**：移除 DeepSeek 偶爾以文字洩漏的工具呼叫標記（dsml、tool calls 格式）與搜尋引用標記 `<ref>…</ref>`；清完沒內容就不送。
 - **段落合併**：閒聊短回覆的空行合成一段，送出的和新存的歷史都是一段；程式碼、清單、表格、標題、長回覆不動，舊歷史不改（不破壞前綴快取）。
