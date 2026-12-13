@@ -25,7 +25,8 @@ Requirements: AstrBot `>=4.25,<5` (declared), Python 3.12+ (AstrBot's own requir
 ### Configuration
 | Key | Default | Meaning |
 |---|---|---|
-| `enabled` | `true` | Turn the conversion on/off |
+| `enabled` | `true` | Master switch for the whole plugin |
+| `convert_to_tw` | `true` | Simplified→Traditional conversion only; turn off to keep markup cleanup and paragraph merge without converting |
 | `strip_tool_markup` | `true` | Remove leaked tool-call markup and `<ref>` tags |
 | `log_changes` | `true` | Log a line whenever a reply is converted |
 | `merge_paragraphs` | `true` | Merge blank-line paragraphs in short replies |

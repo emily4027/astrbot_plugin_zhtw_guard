@@ -1,6 +1,7 @@
 import importlib.util
 import pathlib
 import unittest
+from unittest.mock import Mock, patch
 
 path = pathlib.Path(__file__).parents[1] / "main.py"
 spec = importlib.util.spec_from_file_location("guard", path)
@@ -139,6 +140,47 @@ class RefTests(unittest.TestCase):
     def test_ref_only_cleared(self):
         ev = _guard([_plain("<ref>none</ref>")])
         self.assertTrue(ev.cleared)
+
+
+class ConvertToTwTests(unittest.TestCase):
+    def setUp(self):
+        self.plugin = mod.ZhtwGuard.__new__(mod.ZhtwGuard)
+        self.plugin.config = {"convert_to_tw": False}
+        self.plugin._s2t = Mock()
+        self.plugin._s2twp = Mock()
+
+    def test_off_only_strips_when_requested(self):
+        text = "这个软件<|tool_sep|>"
+        self.assertEqual(self.plugin.to_tw(text), "这个软件")
+        self.plugin.config["strip_tool_markup"] = False
+        self.assertEqual(self.plugin.to_tw(text), text)
+        self.plugin._s2t.convert.assert_not_called()
+        self.plugin._s2twp.convert.assert_not_called()
+
+    def test_on_converts(self):
+        self.plugin.config["convert_to_tw"] = True
+        self.plugin._s2t.convert.return_value = "這個軟件"
+        self.plugin._s2twp.convert.return_value = "這個軟體"
+        self.assertEqual(self.plugin.to_tw("这个软件<|tool_sep|>"), "這個軟體")
+        self.plugin._s2twp.convert.assert_called_once_with("这个软件")
+
+    def test_guard_off_strips_and_merges_without_conversion(self):
+        ev = _Event([_plain("这个软件<|tool_sep|>\n\n很好用")])
+        ev.result.result_content_type = mod.ResultContentType.LLM_RESULT
+        with patch.object(mod, "logger") as logger:
+            asyncio.run(self.plugin.guard(ev))
+        self.assertEqual(ev.result.chain[0].text, "这个软件，很好用")
+        self.plugin._s2t.convert.assert_not_called()
+        self.plugin._s2twp.convert.assert_not_called()
+        self.assertNotIn("簡體轉成繁體", str(logger.info.call_args_list))
+
+    def test_disabled_guard_leaves_reply_untouched(self):
+        self.plugin.config = {"enabled": False, "convert_to_tw": True}
+        text = "这个软件<|tool_sep|>\n\n很好用"
+        ev = _Event([_plain(text)])
+        ev.result.result_content_type = mod.ResultContentType.LLM_RESULT
+        asyncio.run(self.plugin.guard(ev))
+        self.assertEqual(ev.result.chain[0].text, text)
 
 
 class ToCnTests(unittest.TestCase):

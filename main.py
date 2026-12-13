@@ -3,6 +3,7 @@
 起因：即使人格要求一律繁體，DeepSeek 等模型在婉拒、情緒較強時常偏回簡體。這裡是送出前的保險。
 
 做法：
+- 關閉 convert_to_tw 只停止送出前與 to_tw() 的簡轉繁，工具標記清理、段落合併及 to_cn() 照常。
 - on_decorating_result（送出前鉤子）：只處理文字（Plain）；逐句檢查，有簡體字的句子才用 OpenCC s2twp
   轉成台灣繁體與用詞，本來就是繁體的句子原樣保留（避免把刻意引用的「視頻」「信息」這類說法也改掉）。
 - 網址、``` 或 ~~~ 程式碼區塊、`行內程式碼`、<sticker>…</sticker>、Discord 的 @提及與表情碼 <:名稱:id> 不轉。
@@ -161,7 +162,7 @@ class ZhtwGuard(Star):
             text, removed = strip_tool_markup(text)
             if removed:
                 logger.info(f"[zhtw_guard] 已移除工具呼叫標記（{len(text)} 字）")
-        if not text or self._s2t is None or self._s2twp is None:
+        if not text or not self._cfg("convert_to_tw", True) or self._s2t is None or self._s2twp is None:
             return text
         try:
             out: list[str] = []
@@ -278,11 +279,14 @@ class ZhtwGuard(Star):
                     logger.warning(f"[zhtw_guard] 整則只剩工具呼叫標記，不送出（移除 {removed_chars} 字）")
                     return
         changed = 0
+        convert = self._cfg("convert_to_tw", True)
         is_llm = getattr(result, "result_content_type", None) == ResultContentType.LLM_RESULT
         for comp in chain:
             if isinstance(comp, Plain) and isinstance(comp.text, str) and comp.text:
                 if is_llm:  # 保險：萬一這則沒經過上面的鉤子
                     comp.text = self._merge(comp.text)
+                if not convert:
+                    continue
                 new = self.to_tw(comp.text)
                 if new != comp.text:
                     comp.text = new

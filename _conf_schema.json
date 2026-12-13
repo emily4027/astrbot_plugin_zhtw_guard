@@ -1,9 +1,15 @@
 {
   "enabled": {
-    "description": "啟用繁體保險",
+    "description": "啟用繁體保險（總開關）",
     "type": "bool",
     "default": true,
-    "hint": "送出前把含簡體字的句子轉成台灣繁體（OpenCC s2twp）；本來就是繁體的句子不動"
+    "hint": "關掉後整個插件不作用（含工具標記清理、段落合併）。只想停掉簡轉繁，請關下面的「簡體轉繁體」"
+  },
+  "convert_to_tw": {
+    "description": "簡體轉繁體",
+    "type": "bool",
+    "default": true,
+    "hint": "關閉後只停止簡體轉繁體，工具標記清理和段落合併仍依各自設定運作。enabled 仍是總開關。"
   },
   "strip_tool_markup": {
     "description": "移除 DeepSeek 文字型工具呼叫標記",
