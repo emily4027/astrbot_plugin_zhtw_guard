@@ -2,7 +2,7 @@ name: astrbot_plugin_zhtw_guard
 display_name: 繁簡保險
 author: emily4027
 version: 0.6.0
-desc: 送出前檢查機器人要發的文字，固定成你選的字體：目標台灣繁體時，有簡體字的句子用 OpenCC（s2twp）轉繁體；目標簡體時，有繁體字的句子轉簡體；本來就對的句子不動。網址、程式碼、sticker 標籤、Discord 提及與表情碼不轉；移除模型以文字洩漏的工具呼叫標記與搜尋引用標記 <ref>…</ref>。短回覆的空行會合成一段。不呼叫 LLM、不連網。其他插件主動發訊息時可以呼叫 to_tw(text)；要跟簡體內容比對（例：B 站搜尋）時可以呼叫 to_cn(text) 轉簡體。
+desc: 送出前檢查機器人要發的文字，固定成你選的字體：目標繁體時，有簡體字的句子用 OpenCC（s2twp）轉繁體；目標簡體時，有繁體字的句子轉簡體；本來就對的句子不動。網址、程式碼、sticker 標籤、Discord 提及與表情碼不轉；移除模型以文字洩漏的工具呼叫標記與搜尋引用標記 <ref>…</ref>。短回覆的空行會合成一段。不呼叫 LLM、不連網。其他插件主動發訊息時可以呼叫 to_tw(text)；要跟簡體內容比對（例：B 站搜尋）時可以呼叫 to_cn(text) 轉簡體。
 short_desc: 送出前把混進來的另一種字體轉掉，固定繁體或簡體
 repo: https://github.com/emily4027/astrbot_plugin_zhtw_guard
 astrbot_version: ">=4.25,<5"
