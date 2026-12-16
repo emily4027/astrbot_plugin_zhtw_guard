@@ -251,9 +251,15 @@ class TraditionalUntouchedTests(unittest.TestCase):
         except ImportError:
             self.skipTest("沒裝 opencc")
         g = mod.ZhtwGuard(None, {})
-        for text in ("9. 近期群聊：未通過", "大家一起吃飯，床邊有峰頂照片", "群組設定：通過"):
+        for text in ("9. 近期群聊：未通過", "大家一起吃飯，床邊有峰頂照片", "群組設定：通過",
+                     "台灣的平台通過了", "里長說干擾太多", "核准後送托兒所"):
             self.assertEqual(g.to_tw(text), text)
         self.assertEqual(g.to_tw("这个软件"), "這個軟體")
+        self.assertEqual(g.to_tw("台湾的软件"), "台灣的軟體")  # 真的有簡體時整句轉，但台不改成臺
+        self.assertEqual(g.to_tw("你在干什么"), "你在幹什麼")  # 忽略清單裡的字不會讓真的簡體漏掉
+        self.assertEqual(g.to_tw("台湾的内存不足"), "台灣的記憶體不足")  # 詞彙轉換改了長度，台照樣保留
+        for simp, tw in (("里面有人", "裡面有人"), ("于是他走了", "於是他走了"), ("我在哪里", "我在哪裡")):
+            self.assertEqual(g.to_tw(simp), tw)  # 只由里、于構成的簡體也要抓到
 
 
 class TargetCnTests(unittest.TestCase):

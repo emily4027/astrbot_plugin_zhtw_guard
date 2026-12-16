@@ -125,6 +125,19 @@ def merge_paragraphs(text: str, max_chars: int = 300) -> str:
     return out
 
 
+# 判斷「有沒有簡體」時忽略的寫法：台（台灣、平台）整字忽略；其他字只在這些台灣常用詞裡忽略，
+# 不整字放過，免得簡體「里面」「于是」漏抓。OpenCC s2tw 會把這些詞改成臺、裡長、幹擾、準許等。
+_TW_OK_CHARS = frozenset("台")
+_TW_OK_WORDS = ("干擾", "干涉", "干預", "若干", "里長", "鄰里", "鄉里", "准許", "批准", "核准", "托盤", "托兒")
+
+
+def _keep_tai(src: str, out: str) -> str:
+    """台灣慣用「台」：原文寫台、沒有臺時，s2twp 轉出來的臺一律改回台（不靠逐字對齊，詞彙轉換改了長度也有效）。"""
+    if "台" not in src or "臺" in src:
+        return out
+    return out.replace("臺", "台")
+
+
 class ZhtwGuard(Star):
     def __init__(self, context: Context, config: AstrBotConfig | None = None) -> None:
         super().__init__(context)
@@ -191,7 +204,7 @@ class ZhtwGuard(Star):
         for s in _SENT.findall(seg):
             if s and self._t2s.convert(s) != s:  # 這句有繁體字
                 # 整句繁體才連用詞一起換（影片→视频）；混著簡體的只換字，免得簡體「程序」被 tw2sp 改成「进程」
-                mixed = self._s2t is not None and self._s2t.convert(s) != s
+                mixed = self._s2t is not None and self._has_simplified(s)
                 s = self._t2s.convert(s) if mixed else self._tw2sp.convert(s)
             parts.append(s)
         return "".join(parts)
@@ -224,10 +237,20 @@ class ZhtwGuard(Star):
             return seg
         parts = []
         for s in _SENT.findall(seg):
-            if s and self._s2t.convert(s) != s:  # 這句有簡體字
-                s = self._s2twp.convert(s)
+            if s and self._has_simplified(s):
+                s = _keep_tai(s, self._s2twp.convert(s))
             parts.append(s)
         return "".join(parts)
+
+    def _has_simplified(self, s: str) -> bool:
+        """這句有沒有簡體字：整句 s2tw 後逐字比對；台、以及 _TW_OK_WORDS 裡的詞改了不算（台灣本來就這樣寫）。"""
+        masked = s
+        for w in _TW_OK_WORDS:
+            masked = masked.replace(w, "\ue000" * len(w))
+        out = self._s2t.convert(masked)
+        if len(out) != len(masked):
+            return out != masked
+        return any(a != b and a not in _TW_OK_CHARS for a, b in zip(masked, out))
 
     def to_cn(self, text: str) -> str:
         """反方向：繁體轉簡體（OpenCC tw2sp，連台灣用詞一起換，例：影片→视频、軟體→软件）。
