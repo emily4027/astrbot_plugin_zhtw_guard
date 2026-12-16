@@ -136,7 +136,9 @@ class ZhtwGuard(Star):
         try:
             import opencc
 
-            self._s2t = opencc.OpenCC("s2t")
+            # 只拿來判斷「這句有沒有簡體字」：用 s2tw（含台灣異體字），s2t 會把繁體的「群、吃、床、峰」改成「羣、喫…」，
+            # 整句純繁體也被當成有簡體，接著 s2twp 改用詞（例：通過→透過）
+            self._s2t = opencc.OpenCC("s2tw")
             self._s2twp = opencc.OpenCC("s2twp")
         except Exception as e:
             logger.warning(f"[zhtw_guard] 載入 OpenCC 失敗，繁體保險不會生效：{e!r}")

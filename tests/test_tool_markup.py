@@ -242,6 +242,20 @@ class InitFallbackTests(unittest.TestCase):
         self.assertEqual(g.to_tw("这个软件"), "這個軟體")
 
 
+class TraditionalUntouchedTests(unittest.TestCase):
+    """12/16：純繁體句含「群」被當成有簡體，s2twp 把「未通過」改成「未透過」。"""
+
+    def test_pure_traditional_sentences_unchanged(self):
+        try:
+            import opencc  # noqa: F401
+        except ImportError:
+            self.skipTest("沒裝 opencc")
+        g = mod.ZhtwGuard(None, {})
+        for text in ("9. 近期群聊：未通過", "大家一起吃飯，床邊有峰頂照片", "群組設定：通過"):
+            self.assertEqual(g.to_tw(text), text)
+        self.assertEqual(g.to_tw("这个软件"), "這個軟體")
+
+
 class TargetCnTests(unittest.TestCase):
     def _g(self, cfg):
         try:
