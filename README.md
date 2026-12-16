@@ -42,6 +42,13 @@ text = guard.to_tw(text) if guard else text        # before sending your own mes
 query = guard.to_cn(query) if guard else query     # before searching Simplified content
 ```
 
+### Data & privacy
+- Stores **nothing**: no files, no database, no chat history of its own. Conversion happens in memory right before sending.
+- With `log_changes` on, AstrBot's log gets one line per converted reply: the session ID (UMO) and how many segments changed, **not the message text**. Logs follow AstrBot's own log retention.
+
+### Platforms
+Platform-independent (it only edits outgoing text). Discord mentions and custom emoji are protected specially; other platforms work as plain text. Used daily on Discord; WebUI chat is streaming, see limitations.
+
 ### Known limitations
 - WebUI chat uses streaming; the on-decorating hook may not apply there (AstrBot logs a warning). Non-streaming platforms such as Discord work normally.
 - Messages that other plugins send directly are not converted unless those plugins call `to_tw(text)`.
@@ -70,6 +77,13 @@ The tests stub AstrBot, so they run without an AstrBot installation.
 2. 依賴 `opencc-python-reimplemented`（見 `requirements.txt`）由 AstrBot 自動安裝；失敗時在 AstrBot 的 Python 環境手動 `pip install opencc-python-reimplemented` 後重載插件。OpenCC 載入失敗時只記警告、不做轉換。
 
 需求：AstrBot `>=4.25,<5`、Python 3.12 以上（AstrBot 本身的需求）；在 AstrBot v4.29.4／Python 3.12＋Discord 實際使用中。設定說明見上方英文表格（WebUI 裡有中文說明）。
+
+### 資料與隱私
+- **不存任何資料**：沒有檔案、資料庫，也不另存聊天紀錄；轉換在送出前於記憶體內完成。
+- `log_changes` 開著時，每轉換一則回覆會在 AstrBot 日誌記一行：對話 ID（UMO）和改了幾段，**不記訊息內容**。日誌保留多久照 AstrBot 本身的設定。
+
+### 平台
+跟平台無關（只改要送出的文字）。Discord 的提及與自訂表情碼有特別保護，其他平台當一般文字處理。每天在 Discord 使用；WebUI 聊天頁是串流，見已知限制。
 
 ### 已知限制
 - WebUI 聊天頁是串流，送出前鉤子可能不生效（AstrBot 會記警告）；Discord 等不串流的平台正常。

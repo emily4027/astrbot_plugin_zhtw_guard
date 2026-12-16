@@ -6,6 +6,9 @@ desc: 送出前檢查機器人要發的文字，固定成你選的字體：目�
 short_desc: 送出前把混進來的另一種字體轉掉，固定繁體或簡體
 repo: https://github.com/emily4027/astrbot_plugin_zhtw_guard
 astrbot_version: ">=4.25,<5"
+support_platforms:
+  - discord
+  - webchat
 tags:
   - 繁體
   - 简体
