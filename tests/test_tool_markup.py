@@ -262,6 +262,50 @@ class TraditionalUntouchedTests(unittest.TestCase):
             self.assertEqual(g.to_tw(simp), tw)  # 只由里、于構成的簡體也要抓到
 
 
+class SimplifiedEvidenceTests(unittest.TestCase):
+    """0.6.3：只有真正的簡體證據才轉；夾雜的句子不改壞原本正確的繁體字。"""
+
+    def setUp(self):
+        try:
+            import opencc  # noqa: F401
+        except ImportError:
+            self.skipTest("沒裝 opencc")
+        self.g = mod.ZhtwGuard(None, {})
+
+    def _check(self, cases):
+        for src, want in cases:
+            with self.subTest(src):
+                self.assertEqual(self.g.to_tw(src), want)
+
+    def test_correct_traditional_untouched(self):
+        self._check((s, s) for s in (
+            "今天不准熬夜喔", "老娘不幹了", "背包放在門口", "要克制一點", "儀表板壞了", "下週一只剩三天",
+            "余先生、范先生", "別干擾我", "他是老么", "胜肽面膜", "手頭拮据", "人云亦云", "茶几上的書",
+            "鄰里面臨問題", "那里長說的", "皇后面前", "若干活動", "方面包含很多", "信息和視頻"))
+
+    def test_simplified_still_converted(self):
+        self._check((
+            ("这个视频很好看", "這個影片很好看"), ("体力很好", "體力很好"), ("几个人", "幾個人"), ("万一", "萬一"),
+            ("复活了", "復活了"), ("以后再说", "以後再說"), ("最后一次", "最後一次"), ("后来呢", "後來呢"),
+            ("关于他", "關於他"), ("手里有水", "手裡有水"), ("干嘛啦", "幹嘛啦")))
+
+    def test_mixed_keeps_correct_traditional(self):
+        self._check((
+            ("這个儀表板壞了，老娘不准你碰背包", "這個儀表板壞了，老娘不准你碰背包"),
+            ("今天不准熬夜这件事", "今天不准熬夜這件事"),
+            ("老娘这次不准", "老娘這次不准"),
+            ("這个软件很好用，未通過", "這個軟體很好用，未通過"),
+            ("他猜不准时间", "他猜不準時間")))  # 這裡是「準」，照樣轉
+
+    def test_japanese_emoticons_ascii(self):
+        self._check((s, s) for s in ("今日は学校で会うよ", "ヾ(≧▽≦*)o", "(つ´ω`)つ 好", "abc 123 OK"))
+        self._check((("我会来(つ´ω`)つ", "我會來(つ´ω`)つ"), ("「ありがとう」这个词", "「ありがとう」這個詞")))
+
+    def test_without_t2s_still_converts(self):
+        self.g._t2s = None
+        self._check((("这个软件", "這個軟體"),))
+
+
 class TargetCnTests(unittest.TestCase):
     def _g(self, cfg):
         try:

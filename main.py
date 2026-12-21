@@ -6,6 +6,7 @@
 - 關閉 convert_to_tw 只停止送出前與 to_tw() 的簡轉繁，工具標記清理、段落合併及 to_cn() 照常。
 - on_decorating_result（送出前鉤子）：只處理文字（Plain）；逐句檢查，有簡體字的句子才用 OpenCC s2twp
   轉成台灣繁體與用詞，本來就是繁體的句子原樣保留（避免把刻意引用的「視頻」「信息」這類說法也改掉）。
+  繁簡夾雜的句子，原本就正確的繁體字盡量保留（「不准」不變「不準」）；日文句子的漢字不當成簡體。
 - 網址、``` 或 ~~~ 程式碼區塊、`行內程式碼`、<sticker>…</sticker>、Discord 的 @提及與表情碼 <:名稱:id> 不轉。
 - 其他插件自己用 context.send_message 主動發的訊息不經過這個鉤子；它們可以呼叫本插件的 to_tw(text)。
 - 反方向：其他插件要跟簡體內容比對（例：B 站搜尋）時，可以呼叫 to_cn(text) 轉簡體。
@@ -125,10 +126,31 @@ def merge_paragraphs(text: str, max_chars: int = 300) -> str:
     return out
 
 
-# 判斷「有沒有簡體」時忽略的寫法：台（台灣、平台）整字忽略；其他字只在這些台灣常用詞裡忽略，
-# 不整字放過，免得簡體「里面」「于是」漏抓。OpenCC s2tw 會把這些詞改成臺、裡長、幹擾、準許等。
-_TW_OK_CHARS = frozenset("台")
-_TW_OK_WORDS = ("干擾", "干涉", "干預", "若干", "里長", "鄰里", "鄉里", "准許", "批准", "核准", "托盤", "托兒")
+# 判斷「有沒有簡體」：OpenCC 會改的字不一定是簡體（准、只、背、表、台…正確繁體也這樣寫），只有下面三種才算證據。
+# 1. 會被改、又不在 Big5（cp950）裡的字：这、个、软…
+# 2. 在 Big5 裡、但台灣幾乎只當簡體看的字；姓名用字（云、筑）、地名（庄）與兩岸通用的異體字不列
+_BIG5_SIMPLIFIED = frozenset(
+    "么几儿听坏夸愿扑挂荐虫并万与价优体党厂吨圣复宁岭异忏怀怜惊扰据机极构柜气泞洁痒确离种网羡肮胜腊蜡蚕茧蝎触赶适篱")
+# 3. 單字都是正體字、合起來才看得出是簡體的詞；前後的排除是避開「鄰里面臨」「那里長說」「皇后面前」「若干活動」
+_SIMPLIFIED_WORDS = re.compile(
+    r"里面(?![臨對積])|[哪那這心家手夜嘴屋眼夢]里(?![長民程])"
+    r"|于是|[關對由至等在位]于(?!先生|小姐|老師)"
+    r"|[以之最然今背前]后|(?<![皇太王天影歌])后[來面悔果天]"
+    r"|(?<![若相])干[嘛啥什活掉脆]|(?<![里裡方])面包(?![含括圍])"
+    r"|苹果|女仆|放松|特征|象征|征求")
+# 整句轉換時 OpenCC 會改錯的詞，裡面的字保留原樣（「猜不准」「不准确」除外，那是「準」）
+_KEEP_WORDS = re.compile(
+    r"(?<![猜看算说說拿瞄时時])不准(?![确確备備])|[只才]准(?![确確备備])|老娘|背包|儀表|只剩|克制|胜肽|拮据|老么|么[兒妹女弟]")
+# 日文句子（平假名；顏文字常用的の、つ、っ、づ、へ 不算）：日文漢字「学、会、体」不能當簡體證據
+_JAPANESE = re.compile(r"[ぁ-ゖ](?<![のつっづへ])")
+
+
+def _encodable(ch: str, codec: str) -> bool:
+    try:
+        ch.encode(codec)
+        return True
+    except UnicodeEncodeError:
+        return False
 
 
 def _keep_tai(src: str, out: str) -> str:
@@ -149,7 +171,7 @@ class ZhtwGuard(Star):
         try:
             import opencc
 
-            # 只拿來判斷「這句有沒有簡體字」：用 s2tw（含台灣異體字），s2t 會把繁體的「群、吃、床、峰」改成「羣、喫…」，
+            # 用來找「哪些字會被改」（是不是簡體再由 _simplified_at 判斷）：用 s2tw（含台灣異體字），s2t 會把繁體的「群、吃、床、峰」改成「羣、喫…」，
             # 整句純繁體也被當成有簡體，接著 s2twp 改用詞（例：通過→透過）
             self._s2t = opencc.OpenCC("s2tw")
             self._s2twp = opencc.OpenCC("s2twp")
@@ -237,20 +259,45 @@ class ZhtwGuard(Star):
             return seg
         parts = []
         for s in _SENT.findall(seg):
-            if s and self._has_simplified(s):
-                s = _keep_tai(s, self._s2twp.convert(s))
+            found = self._simplified_at(s) if s else None
+            if found:
+                s = self._convert_sentence(s, found)
             parts.append(s)
         return "".join(parts)
 
+    def _convert_sentence(self, s: str, found: set[int]) -> str:
+        """轉換含簡體的句子；原本就正確的繁體字先換成佔位字，轉完再換回來，免得被一起改壞。"""
+        plain = self._t2s.convert(s) if getattr(self, "_t2s", None) is not None else s
+        # 只有繁體才有的字（個、壞、過…）一律保留；它們不少於簡體字時，這句以繁體為主，准、只、表這類兩可的字也保留
+        trad = {i for i, (a, b) in enumerate(zip(s, plain)) if a != b} - found if len(plain) == len(s) else set()
+        keep = set(trad)
+        for m in _KEEP_WORDS.finditer(s):
+            keep.update(range(*m.span()))
+        if trad and len(trad) >= len(found):
+            out = self._s2t.convert(s)
+            keep |= {i for i, (a, b) in enumerate(zip(s, out)) if a != b} - found
+        masked = "".join(chr(0xF0000 + i) if i in keep else c for i, c in enumerate(s))
+        out = "".join(s[ord(c) - 0xF0000] if 0 <= ord(c) - 0xF0000 < len(s) else c for c in self._s2twp.convert(masked))
+        return _keep_tai(s, out)
+
+    def _simplified_at(self, s: str) -> set[int]:
+        """這句裡確定是簡體的字的位置（判準見 _BIG5_SIMPLIFIED 上方說明）；空的就是沒有簡體。"""
+        out = self._s2t.convert(s)
+        changed = {i for i, (a, b) in enumerate(zip(s, out)) if a != b}
+        if not changed:
+            return changed
+        japanese = bool(_JAPANESE.search(s))
+        found = {i for i in changed if (s[i] in _BIG5_SIMPLIFIED or not _encodable(s[i], "cp950"))
+                 and not (japanese and _encodable(s[i], "cp932"))}
+        if not japanese:
+            for m in _SIMPLIFIED_WORDS.finditer(s):
+                found |= changed & set(range(*m.span()))
+        for m in _KEEP_WORDS.finditer(s):  # 老么、胜肽、拮据
+            found -= set(range(*m.span()))
+        return found
+
     def _has_simplified(self, s: str) -> bool:
-        """這句有沒有簡體字：整句 s2tw 後逐字比對；台、以及 _TW_OK_WORDS 裡的詞改了不算（台灣本來就這樣寫）。"""
-        masked = s
-        for w in _TW_OK_WORDS:
-            masked = masked.replace(w, "\ue000" * len(w))
-        out = self._s2t.convert(masked)
-        if len(out) != len(masked):
-            return out != masked
-        return any(a != b and a not in _TW_OK_CHARS for a, b in zip(masked, out))
+        return bool(self._simplified_at(s))
 
     def to_cn(self, text: str) -> str:
         """反方向：繁體轉簡體（OpenCC tw2sp，連台灣用詞一起換，例：影片→视频、軟體→软件）。

@@ -9,7 +9,7 @@ Even with a persona that asks for Traditional Chinese, LLMs such as DeepSeek som
 
 ### Features
 - **Pick a target script** (`target_script`): `tw` = Taiwan Traditional, `cn` = Simplified. In `cn` mode, fully Traditional sentences are converted with OpenCC `tw2sp` (e.g. 影片 → 视频); mixed sentences only get character conversion (`t2s`) so existing Simplified wording is kept.
-- **Sentence-level conversion**: in `tw` mode only sentences that contain Simplified characters are converted with OpenCC `s2twp` (Taiwan vocabulary). Sentences already in Traditional Chinese are left untouched. A whole sentence is converted once it contains any Simplified character, including quotes inside it.
+- **Sentence-level conversion**: in `tw` mode only sentences that contain Simplified characters are converted with OpenCC `s2twp` (Taiwan vocabulary). Sentences already in Traditional Chinese are left untouched. A sentence is converted, quotes included, once it contains clear evidence of Simplified (characters outside Big5, a short list of Simplified-only characters inside Big5, or words such as 里面 / 以后). Characters that are correct in both scripts (准, 只, 表…) are not evidence, and Traditional text inside a mixed sentence is kept where possible. Kanji in Japanese sentences (with hiragana) are not treated as Simplified.
 - **Protected segments**: URLs, code blocks (``` or ~~~), inline code, `<sticker>…</sticker>` tags, Discord mentions and custom emoji (`<:name:id>`) are not converted. (Tool-markup cleanup below runs first and may also remove tool-call markup shown inside code blocks; `<ref>` removal skips code.)
 - **Tool-markup cleanup**: removes tool-call markup that DeepSeek occasionally leaks into plain text (`dsml` / `tool_calls` formats) and search citation tags `<ref>…</ref>`. A reply that contains nothing else is not sent.
 - **Paragraph merge**: short chatty replies with blank lines are merged into one paragraph, both in the sent message and in the newly saved history. Code, lists, tables, headings and long replies are kept as-is; older history is never modified (keeps the prompt cache intact).
@@ -52,6 +52,7 @@ Platform-independent (it only edits outgoing text). Discord mentions and custom 
 ### Known limitations
 - WebUI chat uses streaming; the on-decorating hook may not apply there (AstrBot logs a warning). Non-streaming platforms such as Discord work normally.
 - Messages that other plugins send directly are not converted unless those plugins call `to_tw(text)`.
+- Short Simplified text made only of characters that are also valid Traditional (e.g. 拉面, 一只狗) is left as is; in mostly Simplified sentences a few such characters may still be converted wrongly.
 
 ### Tests
 ```bash
@@ -65,7 +66,7 @@ The tests stub AstrBot, so they run without an AstrBot installation.
 
 ### 功能
 - **選目標字體**（`target_script`）：`tw`＝繁體、`cn`＝簡體。目標簡體時，整句繁體連用詞一起換（OpenCC `tw2sp`，例：影片→视频）；混著簡體的句子只換字（`t2s`），不改壞原本的簡體用詞。
-- **逐句轉換**：目標繁體時，只有含簡體字的句子才用 OpenCC `s2twp`（台灣用詞）轉換，本來就是繁體的句子不動；一句裡只要有簡體字，整句（含句內引文）都會轉。
+- **逐句轉換**：目標繁體時，只有含簡體字的句子才用 OpenCC `s2twp`（台灣用詞）轉換，本來就是繁體的句子不動；一句裡有明確的簡體證據才轉（含句內引文）：不在 Big5 裡的字、一小份 Big5 裡但只當簡體用的字，或「里面、以后」這類詞；准、只、表這種繁體也用的字不算。繁簡夾雜時，原本正確的繁體字盡量保留；日文句子（有平假名）的漢字不當成簡體。
 - **不轉的片段**：網址、程式碼區塊（``` 或 ~~~）、行內程式碼、`<sticker>…</sticker>`、Discord 提及與自訂表情碼。（工具標記清理先執行，程式碼區塊裡的工具標記範例也可能被清掉；`<ref>` 清理會避開程式碼。）
 - **清工具標記**：移除 DeepSeek 偶爾以文字洩漏的工具呼叫標記（dsml、tool calls 格式）與搜尋引用標記 `<ref>…</ref>`；清完沒內容就不送。
 - **段落合併**：閒聊短回覆的空行合成一段，送出的和新存的歷史都是一段；程式碼、清單、表格、標題、長回覆不動，舊歷史不改（不破壞前綴快取）。
@@ -88,6 +89,7 @@ The tests stub AstrBot, so they run without an AstrBot installation.
 ### 已知限制
 - WebUI 聊天頁是串流，送出前鉤子可能不生效（AstrBot 會記警告）；Discord 等不串流的平台正常。
 - 其他插件直接發的訊息，除非它們呼叫 `to_tw(text)`，否則不會被轉換。
+- 只由繁體也用的字組成的簡體短句（例：拉面、一只狗）不會轉；以簡體為主的句子裡，少數這類字仍可能轉錯。
 
 ## License
 MIT © 2026 emily4027
