@@ -1,6 +1,20 @@
-# astrbot_plugin_zhtw_guard（繁簡保險）
+<div align="center">
+
+<img src="logo.png" width="128" alt="繁簡保險圖示">
+
+# 繁簡保險 Chinese Script Guard
+
+**機器人回覆繁簡混雜？送出前自動統一成繁體或簡體**<br>
+Keeps your AstrBot bot's replies in one Chinese script, Traditional or Simplified
+
+[![AstrBot](https://img.shields.io/badge/AstrBot-%E2%89%A54.25%2C%20%3C5-4A90D9)](https://github.com/AstrBotDevs/AstrBot)
+[![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Tested on Discord](https://img.shields.io/badge/tested%20on-Discord-5865F2?logo=discord&logoColor=white)](#platforms)
+[![License: MIT](https://img.shields.io/badge/license-MIT-3DA639)](LICENSE)
 
 [English](#english) | [繁體中文](#繁體中文)
+
+</div>
 
 ## English
 
@@ -93,3 +107,6 @@ The tests stub AstrBot, so they run without an AstrBot installation.
 
 ## License
 MIT © 2026 emily4027
+
+The plugin icon (`logo.png`) is **not** covered by MIT: character design by ZipZipPipe and 上善無形, redrawn for this plugin, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (no commercial use).<br>
+圖示 `logo.png` 不在 MIT 範圍：角色造型 ZipZipPipe、上善無形，本插件重新繪製，CC BY-NC-SA 4.0，不能商用。
